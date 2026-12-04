@@ -103,6 +103,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final d = _data;
     return PageScaffold(
+      emoji: '🏠',
       title: 'Dashboard',
       subtitle: d == null ? 'Memuat ringkasan…' : 'Ringkasan per ${longDate(d.today)} (WIB)',
       actions: [
@@ -121,21 +122,22 @@ class _DashboardPageState extends State<DashboardPage> {
           KpiGrid(children: [
             KpiCard(
               label: 'Omset hari ini',
+              highlight: true,
               value: formatRupiah(d.todayRow?.revenue ?? 0),
               hint: '${d.todayRow?.txCount ?? 0} transaksi',
-              icon: Icons.today,
+              emoji: '📅',
             ),
             KpiCard(
               label: 'Omset 7 hari',
               value: formatRupiah(d.last7.fold<double>(0, (s, r) => s + r.revenue)),
               hint: '${d.last7.fold<int>(0, (s, r) => s + r.txCount)} transaksi',
-              icon: Icons.date_range,
+              emoji: '🗓️',
             ),
             KpiCard(
               label: 'Omset bulan ini',
               value: formatRupiah(d.revenueMonth),
               hint: 'Sejak tanggal 1',
-              icon: Icons.account_balance_wallet_outlined,
+              emoji: '💰',
               tone: AppColors.success,
               toneBg: AppColors.successSoft,
             ),
@@ -143,7 +145,7 @@ class _DashboardPageState extends State<DashboardPage> {
               label: 'Pengeluaran bulan ini',
               value: formatRupiah(d.expensesMonth),
               hint: 'Omset − pengeluaran: ${formatRupiah(d.revenueMonth - d.expensesMonth)}',
-              icon: Icons.trending_down,
+              emoji: '💸',
               tone: AppColors.danger,
               toneBg: AppColors.dangerSoft,
             ),
@@ -152,11 +154,13 @@ class _DashboardPageState extends State<DashboardPage> {
           ResponsiveRow(flex: const [2, 1], children: [
             SectionCard(
               title: 'Tren omset 30 hari',
+              emoji: '📈',
               subtitle: 'Omset harian (transaksi berstatus paid)',
               child: RevenueTrendChart(data: d.trend),
             ),
             SectionCard(
               title: 'Stok menipis',
+              emoji: '⚠️',
               trailing: d.lowStock.isEmpty
                   ? const Pill('Aman', fg: AppColors.success, bg: AppColors.successSoft)
                   : Pill('${d.lowStock.length} bahan', fg: AppColors.warning, bg: AppColors.warningSoft),
@@ -169,9 +173,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(14)),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(Icons.warning_amber, size: 18, color: AppColors.warning),
+                        Text(i.currentStock <= 0 ? '🚨' : '⚠️', style: const TextStyle(fontSize: 16)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -185,15 +189,20 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                       ]),
                     ),
-                  TextButton(onPressed: () => context.go('/ingredients'), child: const Text('Kelola stok →')),
+                  TextButton.icon(
+                    onPressed: () => context.go('/ingredients'),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: const Text('Kelola stok'),
+                  ),
                 ],
               ),
             ),
           ]),
           const SizedBox(height: 16),
           ResponsiveRow(children: [
-            _MenuList(title: 'Top 5 menu terlaris', rows: d.top, empty: 'Belum ada penjualan 30 hari terakhir.', color: AppColors.revenue),
-            _MenuList(title: '5 menu jarang laku', rows: d.slow, empty: 'Belum ada menu aktif.', color: AppColors.muted),
+            _MenuList(title: 'Top 5 menu terlaris', emoji: '🏆', rows: d.top, empty: 'Belum ada penjualan 30 hari terakhir.', color: AppColors.revenue),
+            _MenuList(title: '5 menu jarang laku', emoji: '🐢', rows: d.slow, empty: 'Belum ada menu aktif.', color: AppColors.muted),
           ]),
         ],
       ],
@@ -202,9 +211,10 @@ class _DashboardPageState extends State<DashboardPage> {
 }
 
 class _MenuList extends StatelessWidget {
-  const _MenuList({required this.title, required this.rows, required this.empty, required this.color});
+  const _MenuList({required this.title, required this.emoji, required this.rows, required this.empty, required this.color});
 
   final String title;
+  final String emoji;
   final List<MenuPerformance> rows;
   final String empty;
   final Color color;
@@ -214,6 +224,7 @@ class _MenuList extends StatelessWidget {
     final max = rows.fold<int>(1, (m, r) => r.qtySold > m ? r.qtySold : m);
     return SectionCard(
       title: title,
+      emoji: emoji,
       subtitle: '30 hari terakhir, berdasarkan jumlah terjual',
       child: rows.isEmpty
           ? Text(empty, style: const TextStyle(color: AppColors.muted))
@@ -223,7 +234,8 @@ class _MenuList extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Expanded(child: Text('${i + 1}. ${r.name}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                      Expanded(child: Text('${i + 1}. ${menuEmoji(r.name, category: r.category)} ${r.name}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy))),
                       Text('${formatNumber(r.qtySold)} terjual · ${formatRupiah(r.revenue)}',
                           style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                     ]),

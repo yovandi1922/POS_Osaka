@@ -93,6 +93,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final paid = _rows.where((r) => r.isPaid);
     final total = paid.fold<double>(0, (s, r) => s + r.total);
     return PageScaffold(
+      emoji: '🧾',
       title: 'Transaksi',
       subtitle: '100 transaksi terakhir · total ${formatRupiah(total)} dari ${paid.length} transaksi lunas',
       actions: [OutlinedButton.icon(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh, size: 18), label: const Text('Muat ulang'))],
@@ -129,7 +130,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
                                   message: t.items.map((i) => '${i.qty}× ${i.menuName ?? '?'}').join('\n'),
                                   child: Text('${t.itemCount} item ▸'),
                                 )),
-                                DataCell(Pill(t.paymentMethod.label, fg: AppColors.text, bg: const Color(0xFFF5F5F4))),
+                                DataCell(Pill(t.paymentMethod.label,
+                                    emoji: switch (t.paymentMethod) { PaymentMethod.cash => '💵', PaymentMethod.qris => '📱', PaymentMethod.debit => '💳' },
+                                    fg: AppColors.primary,
+                                    bg: AppColors.skySoft)),
                                 DataCell(Text(t.discount > 0 ? formatRupiah(t.discount) : '—')),
                                 DataCell(Text(formatRupiah(t.total), style: const TextStyle(fontWeight: FontWeight.w700))),
                                 DataCell(t.isPaid

@@ -129,46 +129,53 @@ class _ChatPageState extends State<ChatPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Asisten AI “Kopi”', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-          const Text('Tanya stok, omset, menu terlaris, pengeluaran, atau prediksi — dijawab dari data real.',
-              style: TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 16),
+          const Row(children: [
+            EmojiBubble('🤖', size: 52, gradient: AppGradients.pastel),
+            SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Asisten AI “Kopi”', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.navy)),
+                Text('Tanya stok, omset, menu terlaris, pengeluaran, atau prediksi — dijawab dari data real.',
+                    style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 18),
           Expanded(
             child: Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                  Container(
+                    decoration: const BoxDecoration(gradient: AppGradients.header),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
                     child: Row(children: [
-                      const Icon(Icons.smart_toy_outlined, size: 18, color: AppColors.coffee700),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Kopi', style: TextStyle(fontWeight: FontWeight.w700))),
+                      const EmojiBubble('☕', size: 36, color: Colors.white),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Kopi', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 16)),
+                          Text('Asisten pintar toko Anda', style: TextStyle(color: AppColors.skyPale, fontSize: 12)),
+                        ]),
+                      ),
                       TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: Colors.white),
                         onPressed: _messages.isEmpty ? null : _clear,
-                        icon: const Icon(Icons.delete_outline, size: 16),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
                         label: const Text('Hapus riwayat'),
                       ),
                     ]),
                   ),
-                  const Divider(height: 1),
                   Expanded(
                     child: _loading
                         ? const Center(child: CircularProgressIndicator())
                         : _messages.isEmpty
                             ? const SingleChildScrollView(
-                                padding: EdgeInsets.all(24),
-                                child: Column(children: [
-                                  CircleAvatar(
-                                    radius: 24,
-                                    backgroundColor: AppColors.coffee100,
-                                    child: Icon(Icons.smart_toy_outlined, color: AppColors.coffee700),
-                                  ),
-                                  SizedBox(height: 12),
-                                  Text('Halo! Saya Kopi ☕', style: TextStyle(fontWeight: FontWeight.w700)),
-                                  Text('Saya menjawab berdasarkan data toko secara langsung. Coba tanyakan:',
-                                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                                ]),
+                                child: EmptyState(
+                                  emoji: '☕',
+                                  title: 'Halo! Saya Kopi 👋',
+                                  subtitle: 'Saya menjawab berdasarkan data toko secara langsung. Coba tanyakan:',
+                                ),
                               )
                             : ListView.separated(
                                 controller: _scroll,
@@ -189,6 +196,7 @@ class _ChatPageState extends State<ChatPage> {
                           itemCount: _suggestions.length,
                           separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (_, i) => ActionChip(
+                            avatar: const Text('✨', style: TextStyle(fontSize: 12)),
                             label: Text(_suggestions[i], style: const TextStyle(fontSize: 12)),
                             onPressed: _sending ? null : () => _send(_suggestions[i]),
                           ),
@@ -214,10 +222,11 @@ class _ChatPageState extends State<ChatPage> {
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
+                          style: FilledButton.styleFrom(minimumSize: const Size(52, 46), padding: EdgeInsets.zero),
                           onPressed: _sending || _input.text.trim().isEmpty ? null : () => _send(_input.text),
                           child: _sending
                               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.send, size: 18),
+                              : const Icon(Icons.send_rounded, size: 20),
                         ),
                       ]),
                     ]),
@@ -242,16 +251,24 @@ class _Bubble extends StatelessWidget {
     final isUser = msg.role == 'user';
     final bubble = Container(
       constraints: const BoxConstraints(maxWidth: 680),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       decoration: BoxDecoration(
-        color: msg.error ? AppColors.dangerSoft : (isUser ? AppColors.coffee700 : const Color(0xFFF5F5F4)),
-        borderRadius: BorderRadius.circular(16),
+        gradient: isUser && !msg.error ? AppGradients.bright : null,
+        color: msg.error ? AppColors.dangerSoft : (isUser ? null : Colors.white),
+        border: isUser ? null : Border.all(color: AppColors.border),
+        boxShadow: isUser ? AppShadows.soft : null,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(20),
+          topRight: const Radius.circular(20),
+          bottomLeft: Radius.circular(isUser ? 20 : 6),
+          bottomRight: Radius.circular(isUser ? 6 : 20),
+        ),
       ),
       child: msg.pending
           ? const Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
               SizedBox(width: 8),
-              Text('Kopi sedang cek data…', style: TextStyle(color: AppColors.muted)),
+              Text('Kopi sedang cek data… 🔎', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
             ])
           : SelectableText(
               msg.content,
@@ -261,14 +278,16 @@ class _Bubble extends StatelessWidget {
               ),
             ),
     );
-    final avatar = CircleAvatar(
-      radius: 16,
-      backgroundColor: isUser ? const Color(0xFFE7E5E4) : AppColors.coffee700,
-      child: Icon(isUser ? Icons.person : Icons.smart_toy_outlined, size: 16, color: isUser ? AppColors.text : Colors.white),
-    );
+    final avatar = isUser
+        ? const CircleAvatar(
+            radius: 17,
+            backgroundColor: AppColors.navy,
+            child: Icon(Icons.person_rounded, size: 18, color: Colors.white),
+          )
+        : const EmojiBubble('☕', size: 34);
     return Row(
       mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: isUser
           ? [Flexible(child: bubble), const SizedBox(width: 10), avatar]
           : [avatar, const SizedBox(width: 10), Flexible(child: bubble)],

@@ -1,5 +1,6 @@
 // apps/mobile/lib/screens/pos_screen.dart
-// Chip kategori horizontal, grid menu 2 kolom, tap = tambah ke keranjang, footer sticky total + Bayar.
+// Pil kategori horizontal, grid menu 2 kolom (emoji otomatis), tap = tambah ke keranjang,
+// bar keranjang mengambang berisi total + tombol Bayar.
 import 'package:coffee_core/coffee_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -60,20 +61,32 @@ class _PosScreenState extends State<PosScreen> with TabRefresh<PosScreen> {
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     final visible = _activeCategory == null ? _items : _items.where((i) => i.categoryId == _activeCategory).toList();
+    final categoryName = {for (final c in _categories) c.id: c.name};
+    final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kasir')),
+      appBar: cuteAppBar('Kasir', emoji: '🛒'),
       body: Column(
         children: [
           SizedBox(
-            height: 56,
+            height: 62,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
               children: [
-                _chip('Semua', _activeCategory == null, () => setState(() => _activeCategory = null)),
+                _CategoryPill(
+                  label: 'Semua',
+                  emoji: '✨',
+                  active: _activeCategory == null,
+                  onTap: () => setState(() => _activeCategory = null),
+                ),
                 for (final c in _categories)
-                  _chip(c.name, _activeCategory == c.id, () => setState(() => _activeCategory = c.id)),
+                  _CategoryPill(
+                    label: c.name,
+                    emoji: categoryEmoji(c.name),
+                    active: _activeCategory == c.id,
+                    onTap: () => setState(() => _activeCategory = c.id),
+                  ),
               ],
             ),
           ),
@@ -85,23 +98,34 @@ class _PosScreenState extends State<PosScreen> with TabRefresh<PosScreen> {
                     onRefresh: refresh,
                     child: visible.isEmpty
                         ? ListView(children: const [
-                            SizedBox(height: 80),
-                            Center(child: Text('Tidak ada menu aktif di kategori ini.', style: TextStyle(color: AppColors.muted))),
+                            EmptyState(
+                              emoji: '🍃',
+                              title: 'Belum ada menu di sini',
+                              subtitle: 'Coba pilih kategori lain atau tarik ke bawah untuk memuat ulang.',
+                            ),
                           ])
                         : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              childAspectRatio: 1.05,
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: columns,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 14,
+                              mainAxisExtent: 188,
                             ),
                             itemCount: visible.length,
-                            itemBuilder: (_, i) => _MenuCard(item: visible[i], qty: cart.qtyOf(visible[i].id), onTap: () => cart.add(visible[i])),
+                            itemBuilder: (_, i) {
+                              final item = visible[i];
+                              return _MenuCard(
+                                item: item,
+                                emoji: menuEmoji(item.name, category: categoryName[item.categoryId]),
+                                qty: cart.qtyOf(item.id),
+                                onTap: () => cart.add(item),
+                              );
+                            },
                           ),
                   ),
           ),
-          _Footer(
+          _CartBar(
             count: cart.count,
             total: cart.total,
             onPay: cart.isEmpty
@@ -112,86 +136,140 @@ class _PosScreenState extends State<PosScreen> with TabRefresh<PosScreen> {
       ),
     );
   }
-
-  Widget _chip(String label, bool active, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: active,
-        onSelected: (_) => onTap(),
-        selectedColor: AppColors.primary,
-        labelStyle: TextStyle(color: active ? Colors.white : AppColors.text, fontWeight: FontWeight.w600),
-        showCheckmark: false,
-      ),
-    );
-  }
 }
 
-class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.item, required this.qty, required this.onTap});
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill({required this.label, required this.emoji, required this.active, required this.onTap});
 
-  final MenuItem item;
-  final int qty;
+  final String label;
+  final String emoji;
+  final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: qty > 0 ? AppColors.primary : AppColors.border, width: qty > 0 ? 2 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
-                    child: Text(
-                      item.name.isEmpty ? '?' : item.name.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: Text(item.name,
-                        maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  ),
-                  Text(formatRupiah(item.price),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: active ? AppGradients.header : null,
+              color: active ? null : Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: active ? Colors.transparent : AppColors.border),
+              boxShadow: active ? AppShadows.soft : null,
             ),
-            if (qty > 0)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: CircleAvatar(
-                  radius: 13,
-                  backgroundColor: AppColors.primary,
-                  child: Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                ),
-              ),
-          ],
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(emoji, style: const TextStyle(fontSize: 15)),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(fontWeight: FontWeight.w800, color: active ? Colors.white : AppColors.navy)),
+            ]),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.count, required this.total, required this.onPay});
+class _MenuCard extends StatelessWidget {
+  const _MenuCard({required this.item, required this.emoji, required this.qty, required this.onTap});
+
+  final MenuItem item;
+  final String emoji;
+  final int qty;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = qty > 0;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: selected ? AppColors.primary : AppColors.hairline, width: selected ? 2 : 1),
+        boxShadow: AppShadows.soft,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 72,
+                      width: double.infinity,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(gradient: AppGradients.pastel, borderRadius: BorderRadius.circular(16)),
+                      child: Text(emoji, style: const TextStyle(fontSize: 38)),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: Text(item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.navy, height: 1.2)),
+                    ),
+                    Row(children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(formatRupiah(item.price),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(gradient: AppGradients.bright, shape: BoxShape.circle),
+                        child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+              if (selected)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.navy,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: Text('×$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bar keranjang mengambang di bawah grid menu.
+class _CartBar extends StatelessWidget {
+  const _CartBar({required this.count, required this.total, required this.onPay});
 
   final int count;
   final double total;
@@ -199,24 +277,68 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.border))),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: SafeArea(
-        top: false,
+    final empty = count == 0;
+    final fg = empty ? AppColors.navy : Colors.white;
+    return SafeArea(
+      top: false,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          gradient: empty ? null : AppGradients.header,
+          color: empty ? Colors.white : null,
+          borderRadius: BorderRadius.circular(26),
+          border: empty ? Border.all(color: AppColors.border) : null,
+          boxShadow: empty ? AppShadows.soft : AppShadows.lifted,
+        ),
         child: Row(
           children: [
+            Stack(clipBehavior: Clip.none, children: [
+              EmojiBubble('🛍️', size: 44, color: empty ? AppColors.skySoft : Colors.white.withValues(alpha: 0.18)),
+              if (!empty)
+                Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: AppColors.sky, borderRadius: BorderRadius.circular(999)),
+                    child: Text('$count',
+                        style: const TextStyle(color: AppColors.navyDeep, fontSize: 11, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+            ]),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('$count item', style: const TextStyle(color: AppColors.muted)),
-                  Text(formatRupiah(total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  Text(empty ? 'Keranjang masih kosong' : '$count item di keranjang',
+                      style: TextStyle(color: fg.withValues(alpha: 0.75), fontSize: 12, fontWeight: FontWeight.w700)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(formatRupiah(total), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: fg)),
+                  ),
                 ],
               ),
             ),
-            SizedBox(width: 150, child: FilledButton(onPressed: onPay, child: const Text('Bayar'))),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.navy,
+                minimumSize: const Size(64, 46),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+              ),
+              onPressed: onPay,
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Bayar'),
+                SizedBox(width: 4),
+                Icon(Icons.arrow_forward_rounded, size: 18),
+              ]),
+            ),
           ],
         ),
       ),

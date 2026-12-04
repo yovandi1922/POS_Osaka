@@ -89,94 +89,99 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   Widget build(BuildContext context) {
     final preview = parseMoney(_amount.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengeluaran')),
+      appBar: cuteAppBar('Pengeluaran', emoji: '💸'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
           MessageBanner(message: _error),
           MessageBanner(message: _success, isError: false),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Kategori', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.muted)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final c in expenseCategories)
-                        ChoiceChip(
-                          label: Text(c),
-                          selected: _category == c,
-                          onSelected: (_) => setState(() => _category = c),
-                          selectedColor: AppColors.primary,
-                          showCheckmark: false,
-                          labelStyle: TextStyle(color: _category == c ? Colors.white : AppColors.text, fontWeight: FontWeight.w600),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _amount,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                    decoration: const InputDecoration(labelText: 'Jumlah', prefixText: 'Rp '),
-                  ),
-                  if (preview != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(formatRupiah(preview),
-                          style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
-                    ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _description,
-                    maxLines: 3,
-                    maxLength: 300,
-                    decoration: const InputDecoration(labelText: 'Keterangan', hintText: 'Contoh: beli es batu & gas'),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : _submit,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : const Text('Simpan pengeluaran'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_submitted.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          SoftCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SectionTitle('Kategori', emoji: '🏷️'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    const Text('Dicatat di sesi ini', style: TextStyle(fontWeight: FontWeight.w800)),
-                    for (final s in _submitted)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(s.category, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: s.description.isEmpty ? null : Text(s.description),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(formatRupiah(s.amount), style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text(formatTime(s.at), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                          ],
+                    for (final c in expenseCategories)
+                      ChoiceChip(
+                        avatar: Text(expenseCategoryEmoji(c)),
+                        label: Text(c),
+                        selected: _category == c,
+                        onSelected: (_) => setState(() => _category = c),
+                        labelStyle: TextStyle(
+                          fontFamily: kFont,
+                          color: _category == c ? Colors.white : AppColors.navy,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                   ],
                 ),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: _amount,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.navy),
+                  decoration: const InputDecoration(labelText: 'Jumlah', prefixText: 'Rp '),
+                ),
+                if (preview != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 6),
+                    child: Text('= ${formatRupiah(preview)}',
+                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
+                  ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _description,
+                  maxLines: 3,
+                  maxLength: 300,
+                  decoration: const InputDecoration(labelText: 'Keterangan', hintText: 'Contoh: beli es batu & gas'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _saving ? null : _submit,
+                  child: _saving
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                      : const Text('Simpan pengeluaran'),
+                ),
+              ],
+            ),
+          ),
+          if (_submitted.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SoftCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionTitle('Dicatat di sesi ini', emoji: '📝'),
+                  const SizedBox(height: 6),
+                  for (final s in _submitted)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(children: [
+                        EmojiBubble(expenseCategoryEmoji(s.category), size: 38),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(s.category, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                            if (s.description.isNotEmpty)
+                              Text(s.description,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                          ]),
+                        ),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(formatRupiah(s.amount), style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.navy)),
+                          Text(formatTime(s.at), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        ]),
+                      ]),
+                    ),
+                ],
               ),
             ),
           ],

@@ -1,7 +1,9 @@
 // apps/admin/lib/main.dart
 // Entry point web admin. Jalankan: flutter run -d chrome --dart-define-from-file=env.json
 import 'package:coffee_core/coffee_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
@@ -13,6 +15,9 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
 
   if (AppConfig.missing.isNotEmpty) {
     runApp(MaterialApp(

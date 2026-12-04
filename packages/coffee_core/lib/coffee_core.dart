@@ -3,6 +3,7 @@
 library;
 
 export 'src/chat_api.dart';
+export 'src/emoji.dart';
 export 'src/format.dart';
 export 'src/models.dart';
 export 'src/predict.dart';

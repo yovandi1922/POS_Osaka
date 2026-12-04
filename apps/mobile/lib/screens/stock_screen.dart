@@ -89,97 +89,157 @@ class _StockScreenState extends State<StockScreen> with TabRefresh<StockScreen> 
   @override
   Widget build(BuildContext context) {
     final q = _search.trim().toLowerCase();
-    final visible = (q.isEmpty ? _items : _items.where((i) => i.name.toLowerCase().contains(q)).toList())
+    // Salinan agar pengurutan tidak mengubah state _items.
+    final visible = List.of(q.isEmpty ? _items : _items.where((i) => i.name.toLowerCase().contains(q)))
       // Bahan menipis tampil paling atas.
       ..sort((a, b) {
         final byLow = (a.isLow ? 0 : 1) - (b.isLow ? 0 : 1);
         return byLow != 0 ? byLow : a.name.compareTo(b.name);
       });
+    final lowCount = _items.where((i) => i.isLow).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stok Bahan')),
+      appBar: cuteAppBar('Stok Bahan', emoji: '📦'),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: TextField(
-              decoration: const InputDecoration(hintText: 'Cari bahan…', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(
+                hintText: 'Cari bahan…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                ),
+              ),
               onChanged: (v) => setState(() => _search = v),
             ),
           ),
+          if (!_loading && _items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+              child: Row(children: [
+                Text('${_items.length} bahan', style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+                const Text('  ·  ', style: TextStyle(color: AppColors.muted)),
+                Text(lowCount > 0 ? '$lowCount perlu restock ⚠️' : 'Semua aman ✅',
+                    style: TextStyle(
+                      color: lowCount > 0 ? AppColors.warning : AppColors.success,
+                      fontWeight: FontWeight.w800,
+                    )),
+              ]),
+            ),
           if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: MessageBanner(message: _error)),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
                     onRefresh: refresh,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: visible.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final item = visible[i];
-                        final saving = _savingId == item.id;
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Flexible(
-                                          child: Text(item.name,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        StatusBadge(item.status),
-                                      ]),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${formatNumber(item.currentStock, maxFractionDigits: 3)} ${item.unit} · '
-                                        'min ${formatNumber(item.minStock, maxFractionDigits: 3)}',
-                                        style: const TextStyle(color: AppColors.muted, fontSize: 13),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 76,
-                                  child: TextField(
-                                    controller: _controllerFor(item.id),
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    textAlign: TextAlign.center,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Qty',
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.success,
-                                    minimumSize: const Size(72, 42),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  ),
-                                  onPressed: saving ? null : () => _stockIn(item),
-                                  child: saving
-                                      ? const SizedBox(
-                                          width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                      : const Text('Masuk', style: TextStyle(fontSize: 14)),
-                                ),
-                              ],
+                    child: visible.isEmpty
+                        ? ListView(children: const [EmptyState(emoji: '🔍', title: 'Bahan tidak ditemukan')])
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                            itemCount: visible.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 10),
+                            itemBuilder: (_, i) => _StockRow(
+                              item: visible[i],
+                              controller: _controllerFor(visible[i].id),
+                              saving: _savingId == visible[i].id,
+                              onSubmit: () => _stockIn(visible[i]),
                             ),
                           ),
-                        );
-                      },
-                    ),
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StockRow extends StatelessWidget {
+  const _StockRow({required this.item, required this.controller, required this.saving, required this.onSubmit});
+
+  final Ingredient item;
+  final TextEditingController controller;
+  final bool saving;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final (emoji, tint) = switch (item.status) {
+      StockStatus.habis => ('🚨', AppColors.dangerSoft),
+      StockStatus.menipis => ('⚠️', AppColors.warningSoft),
+      StockStatus.aman => ('📦', AppColors.skySoft),
+    };
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              EmojiBubble(emoji, size: 42, color: tint),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.navy)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Sisa ${formatNumber(item.currentStock, maxFractionDigits: 3)} ${item.unit} · '
+                      'min ${formatNumber(item.minStock, maxFractionDigits: 3)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge(item.status),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                  decoration: InputDecoration(
+                    hintText: 'Jumlah masuk (${item.unit})',
+                    hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.muted),
+                    suffixText: item.unit,
+                    isDense: true,
+                    fillColor: AppColors.background,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(64, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: const TextStyle(fontFamily: kFont, fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+                onPressed: saving ? null : onSubmit,
+                icon: saving
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Masuk'),
+              ),
+            ],
           ),
         ],
       ),

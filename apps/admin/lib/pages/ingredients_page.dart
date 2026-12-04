@@ -151,12 +151,14 @@ class _IngredientsPageState extends State<IngredientsPage> {
     final stockValue = _items.fold<double>(0, (s, i) => s + (i.currentStock > 0 ? i.currentStock : 0) * i.costPerUnit);
 
     return PageScaffold(
+      emoji: '📦',
       title: 'Stok Bahan',
       subtitle: 'Tambah bahan baku, pantau stok minimum, dan catat stok masuk / terbuang.',
       children: [
         NoticeBanner(message: _error),
         SectionCard(
           title: 'Tambah bahan baku',
+          emoji: '🧺',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 12, runSpacing: 12, children: [
               SizedBox(width: 240, child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nama bahan', hintText: 'Susu Oat'))),
@@ -368,7 +370,7 @@ class _PriceFields extends StatelessWidget {
             ),
             Text(
               cost == null ? 'Isi kemasan harus > 0' : '= ${formatRupiahPrecise(cost)} / $u',
-              style: TextStyle(fontWeight: FontWeight.w700, color: cost == null ? AppColors.danger : AppColors.coffee700),
+              style: TextStyle(fontWeight: FontWeight.w700, color: cost == null ? AppColors.danger : AppColors.primary),
             ),
           ]);
         },
@@ -556,7 +558,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Batal')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: _type == 'in' ? AppColors.coffee700 : AppColors.danger),
+          style: FilledButton.styleFrom(backgroundColor: _type == 'in' ? AppColors.primary : AppColors.danger),
           onPressed: _busy ? null : _save,
           child: const Text('Simpan'),
         ),

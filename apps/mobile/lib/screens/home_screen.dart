@@ -1,7 +1,8 @@
 // apps/mobile/lib/screens/home_screen.dart
-// KPI hari ini (omset, jumlah transaksi, stok menipis) + tombol aksi cepat.
+// Header sapaan + omset hari ini, KPI (transaksi, stok menipis), dan tombol aksi cepat.
 import 'package:coffee_core/coffee_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/auth_controller.dart';
@@ -23,6 +24,22 @@ class _HomeKpi {
   final int tx;
   final int lowStock;
 }
+
+class _QuickAction {
+  const _QuickAction(this.label, this.subtitle, this.emoji, this.tint, this.target);
+  final String label;
+  final String subtitle;
+  final String emoji;
+  final Color tint;
+  final AppTab target;
+}
+
+const _actions = [
+  _QuickAction('Transaksi baru', 'Mulai jualan', '🛒', AppColors.pastelSky, AppTab.kasir),
+  _QuickAction('Stok masuk', 'Catat barang datang', '📦', AppColors.pastelIndigo, AppTab.stok),
+  _QuickAction('Catat biaya', 'Pengeluaran toko', '💸', AppColors.pastelBlue, AppTab.pengeluaran),
+  _QuickAction('Tanya Kopi', 'Asisten pintar', '🤖', AppColors.pastelCyan, AppTab.asisten),
+];
 
 class _HomeScreenState extends State<HomeScreen> with TabRefresh<HomeScreen> {
   _HomeKpi? _kpi;
@@ -64,12 +81,13 @@ class _HomeScreenState extends State<HomeScreen> with TabRefresh<HomeScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari akun ini?'),
+        icon: const Text('👋', style: TextStyle(fontSize: 40)),
+        title: const Text('Mau keluar?'),
+        content: const Text('Sampai jumpa lagi! Anda perlu login ulang untuk berjualan.', textAlign: TextAlign.center),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size(64, 40)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size(64, 44)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Keluar'),
           ),
@@ -79,95 +97,247 @@ class _HomeScreenState extends State<HomeScreen> with TabRefresh<HomeScreen> {
     if (ok == true) await auth.signOut();
   }
 
+  /// Sapaan sesuai jam WIB.
+  String _greeting() {
+    final hour = DateTime.now().toUtc().add(const Duration(hours: 7)).hour;
+    if (hour < 11) return 'Selamat pagi';
+    if (hour < 15) return 'Selamat siang';
+    if (hour < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
     final profile = auth.profile;
     final nav = context.read<TabNav>();
     final kpi = _kpi;
-    final scope = auth.isAdmin ? 'seluruh toko' : 'transaksi Anda';
+    final name = profile?.displayName ?? 'Barista';
+    final lowStock = kpi?.lowStock ?? 0;
+    final columns = MediaQuery.sizeOf(context).width >= 600 ? 4 : 2;
 
-    final actions = <(String, IconData, AppTab)>[
-      ('Transaksi baru', Icons.point_of_sale, AppTab.kasir),
-      ('Stok masuk', Icons.inventory_2, AppTab.stok),
-      ('Catat biaya', Icons.account_balance_wallet, AppTab.pengeluaran),
-      ('Tanya Kopi', Icons.forum, AppTab.asisten),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Beranda'),
-        actions: [
-          IconButton(onPressed: _confirmLogout, tooltip: 'Keluar', icon: const Icon(Icons.logout)),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: RefreshIndicator(
+          onRefresh: refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Hero(
+                greeting: _greeting(),
+                name: name,
+                subtitle: '${profile?.role.label ?? 'Kasir'} · ${longDate(jakartaDate())}',
+                revenue: kpi == null ? '…' : formatRupiah(kpi.revenue),
+                scope: auth.isAdmin ? 'Seluruh toko' : 'Transaksi Anda',
+                onLogout: _confirmLogout,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    MessageBanner(message: _error),
+                    Row(children: [
+                      Expanded(
+                        child: KpiTile(
+                          label: 'Transaksi',
+                          value: kpi == null ? '…' : '${kpi.tx}',
+                          emoji: '🧾',
+                          hint: 'hari ini',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: KpiTile(
+                          label: 'Stok menipis',
+                          value: kpi == null ? '…' : '$lowStock',
+                          emoji: lowStock > 0 ? '⚠️' : '📦',
+                          tint: lowStock > 0 ? AppColors.warningSoft : AppColors.skySoft,
+                          valueColor: lowStock > 0 ? AppColors.warning : AppColors.navy,
+                          hint: lowStock > 0 ? 'Cek tab Stok' : 'Semua aman',
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 22),
+                    const SectionTitle('AKSI CEPAT', emoji: '✨'),
+                    const SizedBox(height: 10),
+                    GridView.count(
+                      crossAxisCount: columns,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 1.15,
+                      children: [
+                        for (final a in _actions) _ActionCard(action: a, onTap: () => nav.go(a.target)),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('Semangat jualan hari ini! 💙',
+                        textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Halo, ${profile?.displayName ?? 'Barista'} 👋',
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            Text('${profile?.role.label ?? 'Kasir'} · ${longDate(jakartaDate())}',
-                style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 16),
-            MessageBanner(message: _error),
-            Text('HARI INI ($scope)',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
-            const SizedBox(height: 8),
-            KpiTile(label: 'Omset', value: kpi == null ? '…' : formatRupiah(kpi.revenue), tone: AppColors.successSoft),
-            const SizedBox(height: 8),
-            Row(
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({
+    required this.greeting,
+    required this.name,
+    required this.subtitle,
+    required this.revenue,
+    required this.scope,
+    required this.onLogout,
+  });
+
+  final String greeting;
+  final String name;
+  final String subtitle;
+  final String revenue;
+  final String scope;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        gradient: AppGradients.header,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Stack(children: [
+        const Positioned.fill(child: Bubbles()),
+        // Lambang Osaka Street samar sebagai watermark di pojok header.
+        const Positioned(
+          right: -18,
+          top: 20,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: 0.10,
+              child: Image(image: AssetImage('assets/images/logo_mark_white.png'), height: 190),
+            ),
+          ),
+        ),
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 8, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: KpiTile(label: 'Transaksi', value: kpi == null ? '…' : '${kpi.tx}')),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: KpiTile(
-                    label: 'Stok menipis',
-                    value: kpi == null ? '…' : '${kpi.lowStock}',
-                    hint: (kpi?.lowStock ?? 0) > 0 ? 'Cek tab Stok' : 'Semua aman',
-                    tone: (kpi?.lowStock ?? 0) > 0 ? AppColors.warningSoft : null,
+                Row(children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Colors.white,
+                    child: Text(
+                      name.isEmpty ? '☕' : name.substring(0, 1).toUpperCase(),
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.navy),
+                    ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('$greeting,', style: const TextStyle(color: Color(0xCCFFFFFF), fontWeight: FontWeight.w600)),
+                      Text('$name 👋',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                    ]),
+                  ),
+                  IconButton(
+                    onPressed: onLogout,
+                    tooltip: 'Keluar',
+                    icon: const Icon(Icons.logout_rounded, color: Colors.white),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text(subtitle, style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 12.5)),
+                const SizedBox(height: 18),
+                Container(
+                  margin: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Omset hari ini',
+                            style: TextStyle(color: Color(0xD9FFFFFF), fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(revenue,
+                              style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.skyLight.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(scope,
+                              style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    const EmojiBubble('💰', size: 56, color: Colors.white),
+                  ]),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            const Text('AKSI CEPAT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
-            const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.4,
-              children: [
-                for (final (label, icon, target) in actions)
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => nav.go(target),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                  color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
-                              child: Icon(icon, color: AppColors.primary),
-                            ),
-                            Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({required this.action, required this.onTap});
+
+  final _QuickAction action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: action.tint,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              EmojiBubble(action.emoji, size: 46, color: Colors.white),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.navy)),
+                Text(action.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
+              ]),
+            ],
+          ),
         ),
       ),
     );

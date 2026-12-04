@@ -153,17 +153,19 @@ class _QrisScreenState extends State<QrisScreen> {
         if (!didPop) _cancel();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Bayar dengan QRIS')),
+        appBar: cuteAppBar('Bayar dengan QRIS', emoji: '📱'),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             if (_creating)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 80),
+                padding: EdgeInsets.symmetric(vertical: 60),
                 child: Column(children: [
-                  CircularProgressIndicator(),
+                  EmojiBubble('📱', size: 76, gradient: AppGradients.pastel),
                   SizedBox(height: 16),
-                  Text('Membuat QRIS…', style: TextStyle(color: AppColors.muted)),
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text('Menyiapkan QRIS…', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
                 ]),
               )
             else if (p == null)
@@ -178,31 +180,50 @@ class _QrisScreenState extends State<QrisScreen> {
 
   List<Widget> _paymentView(QrisPayment p) {
     return [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(children: [
-            Text(formatRupiah(p.grossAmount),
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.primary)),
-            const SizedBox(height: 4),
-            Text(p.orderId, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-            if (p.isWaiting && p.qrString != null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+      SoftCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(children: [
+          const Text('Total yang harus dibayar',
+              style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(formatRupiah(p.grossAmount),
+                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: AppColors.navy)),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(color: AppColors.skySoft, borderRadius: BorderRadius.circular(999)),
+            child: Text(p.orderId, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.navy)),
+          ),
+          const SizedBox(height: 18),
+          if (p.isWaiting && p.qrString != null)
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(gradient: AppGradients.bright, borderRadius: BorderRadius.circular(26)),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+                child: QrImageView(
+                  data: p.qrString!,
+                  size: 250,
+                  backgroundColor: Colors.white,
+                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AppColors.navy),
+                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.navyDeep),
                 ),
-                child: QrImageView(data: p.qrString!, size: 260, backgroundColor: Colors.white),
-              )
-            else
-              _StatusIcon(status: p.status),
-            const SizedBox(height: 16),
-            _statusLine(p),
-          ]),
-        ),
+              ),
+            )
+          else
+            _StatusIcon(status: p.status),
+          const SizedBox(height: 16),
+          _statusLine(p),
+          if (p.isWaiting) ...[
+            const SizedBox(height: 6),
+            const Text('Minta pelanggan scan pakai e-wallet / m-banking 📲',
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ],
+        ]),
       ),
       if (p.error != null) ...[
         const SizedBox(height: 12),
@@ -256,13 +277,13 @@ class _StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (status) {
-      QrisStatus.paid || QrisStatus.processing => (Icons.check_circle, AppColors.success),
-      QrisStatus.expired => (Icons.timer_off_outlined, AppColors.warning),
-      QrisStatus.failed => (Icons.error_outline, AppColors.danger),
-      _ => (Icons.block, AppColors.muted),
+    final (emoji, color) = switch (status) {
+      QrisStatus.paid || QrisStatus.processing => ('🎉', AppColors.successSoft),
+      QrisStatus.expired => ('⏰', AppColors.warningSoft),
+      QrisStatus.failed => ('🙈', AppColors.dangerSoft),
+      _ => ('🚫', AppColors.skySoft),
     };
-    return Padding(padding: const EdgeInsets.all(40), child: Icon(icon, size: 96, color: color));
+    return Padding(padding: const EdgeInsets.all(32), child: EmojiBubble(emoji, size: 110, color: color));
   }
 }
 

@@ -88,6 +88,7 @@ class _ReportsPageState extends State<ReportsPage> {
     }
 
     return PageScaffold(
+      emoji: '📊',
       title: 'Laporan',
       subtitle: _start.isEmpty ? 'Memuat…' : '${longDate(_start)} – ${longDate(_end)} · $txCount transaksi',
       actions: [
@@ -108,9 +109,10 @@ class _ReportsPageState extends State<ReportsPage> {
           KpiGrid(maxColumns: 3, children: [
             KpiCard(
               label: 'Pendapatan',
+              highlight: true,
               value: formatRupiah(revenue),
               hint: 'Rata-rata ${formatRupiah(txCount == 0 ? 0 : revenue / txCount)}/transaksi',
-              icon: Icons.account_balance_wallet_outlined,
+              emoji: '💰',
               tone: AppColors.success,
               toneBg: AppColors.successSoft,
             ),
@@ -118,7 +120,7 @@ class _ReportsPageState extends State<ReportsPage> {
               label: 'Pengeluaran',
               value: formatRupiah(totalExpense),
               hint: '${_expenses.length} catatan',
-              icon: Icons.trending_down,
+              emoji: '💸',
               tone: AppColors.danger,
               toneBg: AppColors.dangerSoft,
             ),
@@ -126,7 +128,7 @@ class _ReportsPageState extends State<ReportsPage> {
               label: 'Laba (pendapatan − pengeluaran)',
               value: formatRupiah(profit),
               hint: 'Margin $margin%',
-              icon: Icons.savings_outlined,
+              emoji: '🐷',
               tone: profit >= 0 ? AppColors.success : AppColors.danger,
               toneBg: profit >= 0 ? AppColors.successSoft : AppColors.dangerSoft,
             ),
@@ -134,6 +136,7 @@ class _ReportsPageState extends State<ReportsPage> {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Pendapatan vs pengeluaran harian',
+            emoji: '📊',
             subtitle: 'Pengeluaran dicatat per tanggal pengeluaran',
             child: RevenueExpenseChart(
               data: [for (final d in _daily) RevenueExpensePoint(d.day, d.revenue, expenseByDay[d.day] ?? 0)],
@@ -143,12 +146,14 @@ class _ReportsPageState extends State<ReportsPage> {
           ResponsiveRow(children: [
             SectionCard(
               title: 'Pendapatan per kategori menu',
+              emoji: '☕',
               child: revenueByMenuCategory.values.every((v) => v <= 0)
                   ? const Text('Belum ada penjualan pada periode ini.', style: TextStyle(color: AppColors.muted))
                   : CategoryBars(rows: _sorted(revenueByMenuCategory), color: AppColors.revenue, total: revenue),
             ),
             SectionCard(
               title: 'Pengeluaran per kategori',
+              emoji: '💸',
               child: expenseByCategory.isEmpty
                   ? const Text('Belum ada pengeluaran pada periode ini.', style: TextStyle(color: AppColors.muted))
                   : CategoryBars(rows: _sorted(expenseByCategory), color: AppColors.expense, total: totalExpense),

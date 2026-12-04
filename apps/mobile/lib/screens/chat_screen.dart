@@ -130,10 +130,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canSend = !_sending && _input.text.trim().isNotEmpty;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Asisten Kopi'),
-        actions: [IconButton(onPressed: _clear, tooltip: 'Hapus riwayat', icon: const Icon(Icons.delete_outline))],
+      appBar: cuteAppBar(
+        'Asisten Kopi',
+        emoji: '☕',
+        actions: [IconButton(onPressed: _clear, tooltip: 'Hapus riwayat', icon: const Icon(Icons.delete_outline_rounded))],
       ),
       body: Column(
         children: [
@@ -146,12 +148,12 @@ class _ChatScreenState extends State<ChatScreen> {
                         controller: _scroll,
                         padding: const EdgeInsets.all(16),
                         itemCount: _messages.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, i) => _Bubble(message: _messages[i]),
                       ),
           ),
           SizedBox(
-            height: 48,
+            height: 50,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -159,14 +161,23 @@ class _ChatScreenState extends State<ChatScreen> {
                 for (final s in _suggestions)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(label: Text(s), onPressed: _sending ? null : () => _send(s)),
+                    child: ActionChip(
+                      backgroundColor: AppColors.skySoft,
+                      side: BorderSide.none,
+                      label: Text(s),
+                      onPressed: _sending ? null : () => _send(s),
+                    ),
                   ),
               ],
             ),
           ),
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [BoxShadow(color: Color(0x141E3A8A), blurRadius: 16, offset: Offset(0, -4))],
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SafeArea(
               top: false,
               child: Row(
@@ -180,16 +191,48 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLength: 1000,
                       textInputAction: TextInputAction.send,
                       onSubmitted: _send,
-                      decoration: const InputDecoration(hintText: 'Tulis pertanyaan…', counterText: ''),
+                      decoration: InputDecoration(
+                        hintText: 'Tanya Kopi sesuatu… ✨',
+                        counterText: '',
+                        fillColor: AppColors.background,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _sending || _input.text.trim().isEmpty ? null : () => _send(_input.text),
-                    icon: _sending
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send),
-                    tooltip: 'Kirim',
+                  Tooltip(
+                    message: 'Kirim',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: Ink(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          gradient: canSend ? AppGradients.bright : null,
+                          color: canSend ? null : AppColors.primarySoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: canSend ? () => _send(_input.text) : null,
+                          child: Center(
+                            child: _sending
+                                ? const SizedBox(
+                                    width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                                : Icon(Icons.send_rounded, color: canSend ? Colors.white : AppColors.muted),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -207,16 +250,12 @@ class _EmptyChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircleAvatar(radius: 28, backgroundColor: AppColors.primarySoft, child: Icon(Icons.local_cafe, color: AppColors.primary)),
-          SizedBox(height: 12),
-          Text('Halo! Saya Kopi ☕', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          SizedBox(height: 4),
-          Text('Tanya apa saja soal stok, penjualan, dan menu. Saya jawab dari data toko.',
-              textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-        ]),
+      child: SingleChildScrollView(
+        child: EmptyState(
+          emoji: '☕',
+          title: 'Halo! Saya Kopi 👋',
+          subtitle: 'Tanya apa saja soal stok, penjualan, dan menu. Saya jawab dari data toko.',
+        ),
       ),
     );
   }
@@ -230,33 +269,37 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == 'user';
-    final bg = message.error ? AppColors.dangerSoft : (isUser ? AppColors.primary : Colors.white);
     final fg = message.error ? AppColors.danger : (isUser ? Colors.white : AppColors.text);
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.85),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: bg,
-            border: isUser ? null : Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(16),
-              topRight: const Radius.circular(16),
-              bottomLeft: Radius.circular(isUser ? 16 : 4),
-              bottomRight: Radius.circular(isUser ? 4 : 16),
-            ),
-          ),
-          child: message.pending
-              ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 8),
-                  Text('Kopi sedang cek data…', style: TextStyle(color: AppColors.muted)),
-                ])
-              : SelectableText(message.content, style: TextStyle(color: fg, fontSize: 15, height: 1.4)),
+    final bubble = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: isUser && !message.error ? AppGradients.bright : null,
+        color: message.error ? AppColors.dangerSoft : (isUser ? null : Colors.white),
+        border: isUser ? null : Border.all(color: AppColors.border),
+        boxShadow: isUser ? AppShadows.soft : null,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(20),
+          topRight: const Radius.circular(20),
+          bottomLeft: Radius.circular(isUser ? 20 : 6),
+          bottomRight: Radius.circular(isUser ? 6 : 20),
         ),
       ),
+      child: message.pending
+          ? const Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              SizedBox(width: 8),
+              Text('Kopi sedang cek data… 🔎', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+            ])
+          : SelectableText(message.content, style: TextStyle(color: fg, fontSize: 15, height: 1.4)),
+    );
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.78;
+    return Row(
+      mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (!isUser) ...[const EmojiBubble('☕', size: 32), const SizedBox(width: 8)],
+        Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: bubble)),
+      ],
     );
   }
 }

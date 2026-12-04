@@ -26,6 +26,7 @@ class _UsersPageState extends State<UsersPage> {
   final _password = TextEditingController();
   UserRole _role = UserRole.kasir;
   bool _creating = false;
+  bool _showPassword = false;
 
   @override
   void initState() {
@@ -131,6 +132,7 @@ class _UsersPageState extends State<UsersPage> {
     final me = session.profile?.id;
 
     return PageScaffold(
+      emoji: '👥',
       title: 'Pengguna',
       subtitle: '${_rows.length} akun terdaftar. '
           '${canEdit ? 'Sebagai owner Anda dapat menambah akun dan mengubah role.' : 'Hanya owner yang dapat mengubah role.'}',
@@ -139,13 +141,25 @@ class _UsersPageState extends State<UsersPage> {
         if (canEdit) ...[
           SectionCard(
             title: 'Tambah pengguna',
+            emoji: '🙋',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 12, runSpacing: 12, children: [
                 SizedBox(width: 200, child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nama'))),
                 SizedBox(width: 240, child: TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email'))),
                 SizedBox(
                   width: 200,
-                  child: TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min. 8)')),
+                  child: TextField(
+                    controller: _password,
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password (min. 8)',
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword ? 'Sembunyikan password' : 'Lihat password',
+                        onPressed: () => setState(() => _showPassword = !_showPassword),
+                        icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+                      ),
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 160,
@@ -197,11 +211,12 @@ class _UsersPageState extends State<UsersPage> {
                                 )
                               : Pill(
                                   p.role.label,
-                                  fg: switch (p.role) { UserRole.owner => AppColors.coffee700, UserRole.admin => AppColors.info, UserRole.kasir => AppColors.text },
+                                  emoji: switch (p.role) { UserRole.owner => '👑', UserRole.admin => '🛡️', UserRole.kasir => '🧑‍🍳' },
+                                  fg: switch (p.role) { UserRole.owner => AppColors.navy, UserRole.admin => AppColors.primary, UserRole.kasir => AppColors.text },
                                   bg: switch (p.role) {
-                                    UserRole.owner => AppColors.coffee100,
-                                    UserRole.admin => AppColors.infoSoft,
-                                    UserRole.kasir => const Color(0xFFF5F5F4),
+                                    UserRole.owner => AppColors.primarySoft,
+                                    UserRole.admin => AppColors.skySoft,
+                                    UserRole.kasir => AppColors.background,
                                   },
                                 )),
                           DataCell(Text(formatDateTime(p.createdAt))),
@@ -245,6 +260,7 @@ class _EditUserDialogState extends State<_EditUserDialog> {
   final _password = TextEditingController();
   late UserRole _role = widget.profile.role;
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -298,8 +314,16 @@ class _EditUserDialogState extends State<_EditUserDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password baru', helperText: 'Kosongkan jika tidak diganti (min. 8 karakter)'),
+            obscureText: !_showPassword,
+            decoration: InputDecoration(
+              labelText: 'Password baru',
+              helperText: 'Kosongkan jika tidak diganti (min. 8 karakter)',
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Sembunyikan password' : 'Lihat password',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<UserRole>(

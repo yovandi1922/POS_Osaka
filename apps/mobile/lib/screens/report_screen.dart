@@ -1,5 +1,5 @@
 // apps/mobile/lib/screens/report_screen.dart
-// Omset hari ini / 7 hari / bulan ini + omset per hari + menu terlaris.
+// Omset hari ini / 7 hari / bulan ini + omset per hari + menu terlaris + daftar transaksi.
 import 'package:coffee_core/coffee_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +13,7 @@ import '../widgets/tab_refresh.dart';
 enum ReportRange { today, week, month }
 
 const _txLimit = 200;
+const _medals = ['🥇', '🥈', '🥉'];
 
 class _Report {
   const _Report(this.start, this.end, this.daily, this.topMenus, this.txList);
@@ -87,13 +88,14 @@ class _ReportScreenState extends State<ReportScreen> with TabRefresh<ReportScree
         : report.daily.map((d) => d.revenue).reduce((a, b) => a > b ? a : b).clamp(1, double.infinity).toDouble();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Laporan')),
+      appBar: cuteAppBar('Laporan', emoji: '📊'),
       body: RefreshIndicator(
         onRefresh: refresh,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             SegmentedButton<ReportRange>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: ReportRange.today, label: Text('Hari ini')),
                 ButtonSegment(value: ReportRange.week, label: Text('7 hari')),
@@ -105,94 +107,180 @@ class _ReportScreenState extends State<ReportScreen> with TabRefresh<ReportScree
                 refresh();
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             if (!isAdmin)
-              const Text('Menampilkan transaksi yang Anda input sebagai kasir.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 8),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('👤 Menampilkan transaksi yang Anda input sebagai kasir.',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
+              ),
             MessageBanner(message: _error),
             if (_loading && report == null)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
             else if (report != null) ...[
-              Text(
-                report.start == report.end ? longDate(report.start) : '${shortDate(report.start)} – ${shortDate(report.end)}',
-                style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              KpiTile(label: 'Omset', value: formatRupiah(report.revenue), tone: AppColors.successSoft),
-              const SizedBox(height: 8),
+              _RevenueHero(report: report),
+              const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: KpiTile(label: 'Transaksi', value: formatNumber(report.transactions))),
-                const SizedBox(width: 8),
-                Expanded(child: KpiTile(label: 'Rata-rata', value: formatRupiah(report.average), hint: 'per transaksi')),
-              ]),
-              if (report.daily.length > 1) ...[
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Omset per hari', style: TextStyle(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 12),
-                        for (final d in report.daily)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(children: [
-                              SizedBox(width: 52, child: Text(shortDate(d.day), style: const TextStyle(fontSize: 12, color: AppColors.muted))),
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: LinearProgressIndicator(
-                                    value: (d.revenue / maxDaily).clamp(0.01, 1.0),
-                                    minHeight: 10,
-                                    color: AppColors.info,
-                                    backgroundColor: AppColors.primarySoft,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 100,
-                                child: Text(formatRupiah(d.revenue),
-                                    textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              ),
-                            ]),
-                          ),
-                      ],
-                    ),
+                Expanded(
+                  child: KpiTile(
+                    label: 'Transaksi',
+                    value: formatNumber(report.transactions),
+                    emoji: '🧾',
+                    hint: 'dalam periode ini',
                   ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: KpiTile(
+                    label: 'Rata-rata',
+                    value: formatRupiah(report.average),
+                    emoji: '🧮',
+                    hint: 'per transaksi',
+                  ),
+                ),
+              ]),
+              if (report.daily.length > 1) ...[
+                const SizedBox(height: 14),
+                SoftCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Menu terlaris', style: TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
-                      if (report.topMenus.isEmpty)
-                        const Text('Belum ada penjualan.', style: TextStyle(color: AppColors.muted))
-                      else
-                        for (final (i, m) in report.topMenus.indexed)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(children: [
-                              Expanded(child: Text('${i + 1}. ${m.name}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                              Text('${formatNumber(m.qtySold)}×',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
-                            ]),
-                          ),
+                      const SectionTitle('Omset per hari', emoji: '📈'),
+                      const SizedBox(height: 12),
+                      for (final d in report.daily)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Row(children: [
+                            SizedBox(
+                              width: 52,
+                              child: Text(shortDate(d.day),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w700)),
+                            ),
+                            Expanded(child: _Bar(fraction: d.revenue / maxDaily)),
+                            SizedBox(
+                              width: 100,
+                              child: Text(formatRupiah(d.revenue),
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                            ),
+                          ]),
+                        ),
                     ],
                   ),
                 ),
+              ],
+              const SizedBox(height: 14),
+              SoftCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionTitle('Menu terlaris', emoji: '🏆'),
+                    const SizedBox(height: 8),
+                    if (report.topMenus.isEmpty)
+                      const Text('Belum ada penjualan.', style: TextStyle(color: AppColors.muted))
+                    else
+                      for (final (i, m) in report.topMenus.indexed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(children: [
+                            SizedBox(
+                              width: 32,
+                              child: Text(i < _medals.length ? _medals[i] : '${i + 1}.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: i < _medals.length ? 20 : 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.muted,
+                                  )),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(menuEmoji(m.name, category: m.category), style: const TextStyle(fontSize: 18)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(m.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(color: AppColors.skySoft, borderRadius: BorderRadius.circular(999)),
+                              child: Text('${formatNumber(m.qtySold)}×',
+                                  style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
+                            ),
+                          ]),
+                        ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               _TransactionList(report: report, showCashier: isAdmin),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RevenueHero extends StatelessWidget {
+  const _RevenueHero({required this.report});
+
+  final _Report report;
+
+  @override
+  Widget build(BuildContext context) {
+    final period =
+        report.start == report.end ? longDate(report.start) : '${shortDate(report.start)} – ${shortDate(report.end)}';
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: AppGradients.header,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppShadows.lifted,
+      ),
+      child: Stack(children: [
+        const Positioned.fill(child: Bubbles()),
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Omset · $period', style: const TextStyle(color: Color(0xD9FFFFFF), fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(formatRupiah(report.revenue),
+                      style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            const EmojiBubble('💰', size: 54, color: Colors.white),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Batang horizontal bergradien biru → biru muda.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.fraction});
+
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 12,
+      decoration: BoxDecoration(color: AppColors.skySoft, borderRadius: BorderRadius.circular(999)),
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: fraction.clamp(0.03, 1.0),
+        child: Container(
+          decoration: BoxDecoration(gradient: AppGradients.bright, borderRadius: BorderRadius.circular(999)),
         ),
       ),
     );
@@ -210,17 +298,19 @@ class _TransactionList extends StatelessWidget {
   Widget build(BuildContext context) {
     final txs = report.txList;
     final singleDay = report.start == report.end;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return SoftCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(children: [
-              const Expanded(child: Text('Daftar transaksi', style: TextStyle(fontWeight: FontWeight.w800))),
-              Text('${formatNumber(txs.length)} transaksi', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            ]),
+            child: SectionTitle(
+              'Daftar transaksi',
+              emoji: '🧾',
+              trailing: Text('${formatNumber(txs.length)} transaksi',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w700)),
+            ),
           ),
           if (txs.isEmpty)
             const Padding(
@@ -239,7 +329,7 @@ class _TransactionList extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
                           Text(singleDay ? formatTime(tx.createdAt) : formatDateTime(tx.createdAt),
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
                           const SizedBox(width: 8),
                           _MethodChip(tx.paymentMethod),
                           if (!tx.isPaid) ...[const SizedBox(width: 6), _StatusChip(tx.status)],
@@ -254,12 +344,12 @@ class _TransactionList extends StatelessWidget {
                     ),
                     Text(formatRupiah(tx.total),
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: tx.isPaid ? AppColors.text : AppColors.muted,
+                          fontWeight: FontWeight.w900,
+                          color: tx.isPaid ? AppColors.navy : AppColors.muted,
                           decoration: tx.isPaid ? null : TextDecoration.lineThrough,
                         )),
                     const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right, color: AppColors.muted),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.skyLight),
                   ]),
                 ),
               ),
@@ -267,8 +357,7 @@ class _TransactionList extends StatelessWidget {
             if (txs.length >= _txLimit)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('Menampilkan $_txLimit transaksi terbaru.',
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                child: Text('Menampilkan $_txLimit transaksi terbaru.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
               )
             else
               const SizedBox(height: 8),
@@ -286,9 +375,9 @@ class _MethodChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(6)),
-        child: Text(method.label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration: BoxDecoration(color: AppColors.skySoft, borderRadius: BorderRadius.circular(999)),
+        child: Text(method.label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
       );
 }
 
@@ -299,10 +388,10 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(6)),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(999)),
         child: Text(status == 'void' ? 'Dibatalkan' : status,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.danger)),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.danger)),
       );
 }
 
@@ -311,8 +400,13 @@ Future<void> showTransactionDetail(BuildContext context, SaleTransaction tx, {bo
   Widget row(String label, String value, {bool bold = false, Color? color}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(color: AppColors.muted))),
-          Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color, fontSize: bold ? 17 : null)),
+          Expanded(child: Text(label, style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600))),
+          Text(value,
+              style: TextStyle(
+                fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                color: color ?? AppColors.navy,
+                fontSize: bold ? 18 : null,
+              )),
         ]),
       );
 
@@ -329,16 +423,23 @@ Future<void> showTransactionDetail(BuildContext context, SaleTransaction tx, {bo
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
           Row(children: [
+            const EmojiBubble('🧾', size: 44),
+            const SizedBox(width: 10),
             Expanded(
-              child: Text(tx.invoiceNo,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 16, fontWeight: FontWeight.w800)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tx.invoiceNo,
+                    style: const TextStyle(
+                        fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                Text(formatDateTime(tx.createdAt), style: const TextStyle(color: AppColors.muted)),
+              ]),
             ),
             if (!tx.isPaid) _StatusChip(tx.status),
           ]),
-          const SizedBox(height: 4),
-          Text(formatDateTime(tx.createdAt), style: const TextStyle(color: AppColors.muted)),
           if (showCashier && tx.cashierName != null)
-            Text('Kasir: ${tx.cashierName}', style: const TextStyle(color: AppColors.muted)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('👤 Kasir: ${tx.cashierName}', style: const TextStyle(color: AppColors.muted)),
+            ),
           const Divider(height: 24),
           if (tx.items.isEmpty)
             const Text('Tidak ada rincian item.', style: TextStyle(color: AppColors.muted))
@@ -347,16 +448,19 @@ Future<void> showTransactionDetail(BuildContext context, SaleTransaction tx, {bo
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(menuEmoji(item.menuName ?? ''), style: const TextStyle(fontSize: 18)),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item.menuName ?? 'Menu dihapus', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(item.menuName ?? 'Menu dihapus',
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
                       Text('${formatRupiah(item.price)} × ${item.qty}',
                           style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                       if (item.notes != null && item.notes!.isNotEmpty)
                         Text('Catatan: ${item.notes}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
                     ]),
                   ),
-                  Text(formatRupiah(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(formatRupiah(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
                 ]),
               ),
           const Divider(height: 24),

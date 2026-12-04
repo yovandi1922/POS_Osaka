@@ -186,6 +186,7 @@ class _MenuPageState extends State<MenuPage> {
   Widget build(BuildContext context) {
     final categoryName = {for (final c in _categories) c.id: c.name};
     return PageScaffold(
+      emoji: '☕',
       title: 'Menu',
       subtitle: 'Tambah menu, atur harga, aktif/nonaktifkan, dan kelola resep untuk potong stok otomatis.',
       children: [
@@ -193,6 +194,7 @@ class _MenuPageState extends State<MenuPage> {
         ResponsiveRow(flex: const [2, 1], children: [
           SectionCard(
             title: 'Tambah menu',
+            emoji: '🧁',
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Wrap(spacing: 12, runSpacing: 12, children: [
                 SizedBox(width: 260, child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nama menu', hintText: 'Es Kopi Susu'))),
@@ -228,9 +230,10 @@ class _MenuPageState extends State<MenuPage> {
           ),
           SectionCard(
             title: 'Kategori',
+            emoji: '🏷️',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final c in _categories) Pill(c.name, fg: AppColors.coffee700, bg: AppColors.coffee100),
+                for (final c in _categories) Pill(c.name, fg: AppColors.primary, bg: AppColors.skySoft),
               ]),
               const SizedBox(height: 12),
               Row(children: [
@@ -261,9 +264,9 @@ class _MenuPageState extends State<MenuPage> {
                     rows: [
                       for (final item in _items)
                         DataRow(
-                          color: WidgetStatePropertyAll(item.isActive ? null : const Color(0xFFFAFAF9)),
+                          color: WidgetStatePropertyAll(item.isActive ? null : AppColors.background),
                           cells: [
-                            DataCell(Text(item.name,
+                            DataCell(Text('${menuEmoji(item.name, category: categoryName[item.categoryId])}  ${item.name}',
                                 style: TextStyle(fontWeight: FontWeight.w600, color: item.isActive ? AppColors.text : AppColors.muted))),
                             DataCell(Text(categoryName[item.categoryId] ?? '—')),
                             DataCell(Text(formatRupiah(item.price))),
@@ -277,7 +280,7 @@ class _MenuPageState extends State<MenuPage> {
                               Builder(builder: (_) {
                                 final n = _recipes.where((r) => r.menuItemId == item.id).length;
                                 return n > 0
-                                    ? Pill('$n bahan', fg: AppColors.text, bg: const Color(0xFFF5F5F4))
+                                    ? Pill('$n bahan', emoji: '🧪', fg: AppColors.navy, bg: AppColors.skySoft)
                                     : const Pill('Belum ada', fg: AppColors.warning, bg: AppColors.warningSoft);
                               }),
                               onTap: () => _editRecipe(item),

@@ -110,12 +110,14 @@ class _ExpensesPageState extends State<ExpensesPage> {
   Widget build(BuildContext context) {
     final total = _rows.fold<double>(0, (s, r) => s + r.amount);
     return PageScaffold(
+      emoji: '💸',
       title: 'Pengeluaran',
       subtitle: 'Catat biaya operasional dan lihat riwayat pengeluaran.',
       children: [
         NoticeBanner(message: _error),
         SectionCard(
           title: 'Catat pengeluaran',
+          emoji: '📝',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SizedBox(
@@ -169,7 +171,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                     for (final e in _rows)
                       DataRow(cells: [
                         DataCell(Text(longDate(e.expenseDate))),
-                        DataCell(Pill(e.category, fg: const Color(0xFF9A3412), bg: const Color(0xFFFFEDD5))),
+                        DataCell(Pill(e.category, emoji: expenseCategoryEmoji(e.category), fg: AppColors.navy, bg: AppColors.skySoft)),
                         DataCell(Text(e.description ?? '—')),
                         DataCell(Text(e.creatorName ?? '—')),
                         DataCell(Text(formatRupiah(e.amount), style: const TextStyle(fontWeight: FontWeight.w600))),

@@ -49,6 +49,7 @@ class _PredictionsPageState extends State<PredictionsPage> {
   Widget build(BuildContext context) {
     final result = _result;
     return PageScaffold(
+      emoji: '🔮',
       title: 'Prediksi omset $_horizon hari',
       subtitle: 'Berdasarkan data 60 hari terakhir (hingga kemarin).',
       children: [
@@ -81,27 +82,29 @@ class _PredictionsPageState extends State<PredictionsPage> {
             ),
           KpiGrid(maxColumns: 3, children: [
             KpiCard(
+              highlight: true,
               label: 'Total prediksi $_horizon hari',
               value: formatRupiah(result.total),
               hint: '${formatRupiah(result.total * 0.85)} – ${formatRupiah(result.total * 1.15)}',
-              icon: Icons.trending_up,
+              emoji: '🔮',
             ),
             KpiCard(
               label: 'Basis harian (WMA)',
               value: formatRupiah(result.meta.baseDaily),
               hint: 'Rata-rata keseluruhan ${formatRupiah(result.meta.averageDaily)}',
-              icon: Icons.functions,
+              emoji: '🧮',
             ),
             KpiCard(
               label: 'Data historis',
               value: '${result.meta.daysOfData} hari',
               hint: 'Jendela WMA ${result.meta.windowDays} hari',
-              icon: Icons.history,
+              emoji: '📚',
             ),
           ]),
           const SizedBox(height: 16),
           SectionCard(
             title: 'Aktual 21 hari terakhir & prediksi',
+            emoji: '🔮',
             subtitle: 'Garis putus = prediksi, area = rentang 85–115%',
             child: PredictionChart(
               actual: _history.length > 21 ? _history.sublist(_history.length - 21) : _history,
@@ -136,6 +139,7 @@ class _PredictionsPageState extends State<PredictionsPage> {
             ),
             SectionCard(
               title: 'Faktor hari',
+              emoji: '📅',
               subtitle: 'Rata-rata omset per hari ÷ rata-rata keseluruhan. > 1 = lebih ramai.',
               child: Column(children: [
                 for (final e in result.meta.dowFactors.entries)
